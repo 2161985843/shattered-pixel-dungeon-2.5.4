@@ -21,15 +21,23 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
+import com.watabou.noosa.BitmapText;
+import com.watabou.noosa.Image;
 
 public class CharHealthIndicator extends HealthBar {
 	
 	private static final int HEIGHT = 1;
 	
 	private Char target;
+	private BitmapText hpText;
+	private Image hpIcon;
+	private boolean showHpText = false;
 	
 	public CharHealthIndicator( Char c ){
 		target = c;
@@ -40,6 +48,17 @@ public class CharHealthIndicator extends HealthBar {
 	protected void createChildren() {
 		super.createChildren();
 		height = HEIGHT;
+		hpText = new BitmapText(PixelScene.pixelFont);
+		hpText.alpha(1f);
+		hpText.scale.set(PixelScene.align(0.4f));
+
+		hpIcon = new Image(Assets.Sprites.ITEM_ICONS);
+		hpIcon.frame(ItemSpriteSheet.Icons.film.get(ItemSpriteSheet.Icons.SCROLL_SIREN));
+		hpIcon.scale.set(PixelScene.align(0.65f));
+		hpIcon.alpha(0.7f);
+		add(hpIcon);
+		// 数字放在爱心之后添加，保证显示在最上层
+		add(hpText);
 	}
 	
 	@Override
@@ -52,9 +71,42 @@ public class CharHealthIndicator extends HealthBar {
 			x = sprite.x + sprite.width()/6f;
 			y = sprite.y - 2;
 			level( target );
-			visible = target.HP < target.HT || target.shielding() > 0;
+
+			// 如果该怪物正在被 TargetHealthIndicator 显示（即当前攻击目标），隐藏此血条，避免双重显示
+			boolean isTarget = TargetHealthIndicator.instance != null && TargetHealthIndicator.instance.target() == target;
+
+			if (isTarget) {
+				// 该怪物已由 TargetHealthIndicator 显示，隐藏此血条避免重叠
+				visible = false;
+				hpText.visible = false;
+				hpIcon.visible = false;
+				return;
+			}
+
+			boolean shouldShow = target.isAlive() && target.isActive() && target.sprite.visible;
+			showHpText = shouldShow && target.HP > 0;
+
+			if (showHpText) {
+				hpText.text(Integer.toString(target.HP));
+				// 右对齐：数字整体贴在血条左侧，位数变多时只向左延伸，不侵入血条
+				hpText.x = x - hpText.width() - 1;
+				hpText.y = y - 1;
+				hpText.visible = true;
+
+				// 图标以数字为中心居中贴合，位数变多时图标仍居中于数字
+				hpIcon.x = hpText.x + (hpText.width() - hpIcon.width()) / 2f;
+				hpIcon.y = y + 1 - hpIcon.height() / 2f;
+				hpIcon.visible = true;
+			} else {
+				hpText.visible = false;
+				hpIcon.visible = false;
+			}
+
+			visible = shouldShow;
 		} else {
 			visible = false;
+			if (hpText != null) hpText.visible = false;
+			if (hpIcon != null) hpIcon.visible = false;
 		}
 	}
 	

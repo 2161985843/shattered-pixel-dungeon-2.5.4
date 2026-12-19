@@ -21,19 +21,42 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
+import com.watabou.noosa.BitmapText;
+import com.watabou.noosa.Image;
 
 public class TargetHealthIndicator extends HealthBar {
 	
 	public static TargetHealthIndicator instance;
 	
 	private Char target;
+	private BitmapText hpText;
+	private Image hpIcon;
 	
 	public TargetHealthIndicator() {
 		super();
 		
 		instance = this;
+	}
+	
+	@Override
+	protected void createChildren() {
+		super.createChildren();
+		hpText = new BitmapText(PixelScene.pixelFont);
+		hpText.alpha(1f);
+		hpText.scale.set(PixelScene.align(0.4f));
+
+		hpIcon = new Image(Assets.Sprites.ITEM_ICONS);
+		hpIcon.frame(ItemSpriteSheet.Icons.film.get(ItemSpriteSheet.Icons.SCROLL_SIREN));
+		hpIcon.scale.set(PixelScene.align(0.65f));
+		hpIcon.alpha(0.7f);
+		add(hpIcon);
+		// 数字放在爱心之后添加，保证显示在最上层
+		add(hpText);
 	}
 	
 	@Override
@@ -47,9 +70,33 @@ public class TargetHealthIndicator extends HealthBar {
 			y = sprite.y - 3;
 			level( target );
 			visible = true;
+			
+			if (target.HP > 0) {
+				hpText.text(Integer.toString(target.HP));
+				// 右对齐：数字整体贴在血条左侧，位数变多时只向左延伸，不侵入血条
+				hpText.x = x - hpText.width() - 1;
+				hpText.y = y - 1;
+				hpText.visible = true;
+
+				// 图标以数字为中心居中贴合，位数变多时图标仍居中于数字
+				hpIcon.x = hpText.x + (hpText.width() - hpIcon.width()) / 2f;
+				hpIcon.y = y + 1 - hpIcon.height() / 2f;
+				hpIcon.visible = true;
+			} else {
+				hpText.visible = false;
+				hpIcon.visible = false;
+			}
 		} else {
 			visible = false;
+			if (hpText != null) hpText.visible = false;
+			if (hpIcon != null) hpIcon.visible = false;
 		}
+	}
+	
+	@Override
+	public synchronized void destroy() {
+		super.destroy();
+		if (instance == this) instance = null;
 	}
 	
 	public void target( Char ch ) {
